@@ -118,3 +118,92 @@ The records demonstrate a normal model response and a controlled unavailable res
 ### Architecture
 
 See `docs/inference_architecture.drawio` for the editable inference architecture diagram.
+
+## Lab 05 — Input Validation and Assurance
+
+### Input Contract
+
+The project uses `config/input_contract.json` to define the requirements for shelf images before model inference.
+
+The input contract checks:
+
+- Required request fields.
+- Allowed image formats: JPG, JPEG, and PNG.
+- Minimum image dimensions of 320 × 320 pixels.
+- Approved image sources: `shelf_camera` and `staff_upload`.
+- Matching preprocessing identity.
+- Images below 640 × 640 pixels are routed for staff review.
+
+### Validation Workflow
+
+The validation logic is implemented in `src/input_validation.py`.
+
+The system uses three validation outcomes:
+
+- `pass`: input meets all requirements and can proceed to prediction.
+- `warning`: input requires staff review and prediction is not called.
+- `error`: input is rejected before prediction.
+
+Automated tests are available in `tests/test_input_validation.py`.
+
+## Lab 06 — Cloud Deployment
+
+### Deployment Environment
+
+The Shelf-Defense inference API was deployed to an Ubuntu 24.04 virtual machine on Yandex Cloud.
+
+- Operating system: Ubuntu 24.04 LTS
+- CPU: 2 vCPUs
+- Memory: 4 GB RAM
+- API framework: FastAPI
+- Model: YOLOv8n trained in Lab 02
+- Inference device: CPU
+
+The cloud API source code is stored in `cloud/shelf_defense_app.py`.
+
+### API Endpoints
+
+The deployed service provides the following endpoints:
+
+- `GET /shelf-defense/health` — checks whether the Shelf-Defense service is running and identifies the model.
+- `POST /shelf-defense/predict` — accepts an uploaded shelf image and validates it before model inference.
+
+The interactive API documentation is available at `/docs` on the deployed service.
+
+### Input Validation and Prediction
+
+The API checks the uploaded image format, dimensions, approved source, and preprocessing identity before calling the trained model.
+
+Invalid inputs are rejected. Inputs that require review are routed for staff inspection without running prediction.
+
+Valid inputs are passed to the YOLOv8n model. The API records the validation results, prediction outcome, model version, and processing time in JSONL format.
+
+### Cloud Test Results
+
+Three cloud API tests were completed:
+
+1. **Low-resolution image:** A 447 × 447 image passed the minimum dimension check but received a warning because it was below the 640 × 640 review threshold. Prediction was not called.
+2. **Valid image:** A 1920 × 1080 JPEG from `staff_upload` passed validation. The model ran successfully in approximately 1,448 ms. It returned zero detections, so the result was marked for staff review.
+3. **Invalid source:** An image submitted with `unknown_source` was rejected. Prediction was not called.
+
+### Cloud Evidence
+
+The cloud service saves request records in:
+
+`reports/shelf_defense_predictions.jsonl`
+
+The records include request IDs, validation results, selected actions, prediction status, model version, preprocessing identity, and latency.
+
+The cloud deployment demonstrates that input validation takes place before inference, that the trained model can run on a cloud VM, and that requests are recorded for review.
+
+### Limitations
+
+The cloud test demonstrates successful deployment and model execution, but it does not establish reliable real-world shelf detection. The valid test image produced zero detections.
+
+Staff review remains necessary when the model produces no detections or uncertain results.
+
+The cloud VM is a learning deployment and should not be treated as a production-ready retail system.
+
+### Security
+
+Private SSH keys, environment files, credentials, model weights, and private dataset images are not included in the GitHub repository.
